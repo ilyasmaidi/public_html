@@ -1,44 +1,74 @@
 <?php
 
-namespace App\Http\Controllers\Admin; // تأكد من هذا السطر بدقة
+namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Models\Partner; // تأكد من استدعاء الموديل أيضاً
-use Illuminate\Support\Facades\File;
+use App\Models\Partner;
 
 class PartnerController extends Controller
 {
     public function index()
     {
-        $partners = Partner::all();
+        $partners = Partner::orderBy('order')->get();
         return view('admin.partners.index', compact('partners'));
     }
 
     public function store(Request $request)
     {
-        $request->validate(['name' => 'required']);
+        // 1. Validation
+        $request->validate([
+            'image' => 'required|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+        ]);
 
-        $partner = new Partner();
-        $partner->name = $request->name;
+        // 2. Récupération du fichier
+        $file = $request->file('image');
 
-        if ($request->hasFile('logo_file')) {
-            $name = 'partner_'.time().'.'.$request->logo_file->extension();
-            $request->logo_file->move(public_path('uploads/partners'), $name);
-            $partner->logo = 'uploads/partners/'.$name;
+        if (!$file) {
+            return back()->with('error', 'Erreur : Aucun fichier détecté.');
         }
 
-        $partner->save();
-        return back()->with('success', 'Partenaire ajouté avec succès !');
+        // 3. Préparation du dossier
+        $uploadDir = public_path('assets/images/partners');
+        if (!file_exists($uploadDir)) {
+            mkdir($uploadDir, 0777, true);
+        }
+
+        // 4. Récupération EXTREMITÉMENT sécurisée de l'extension
+        $originalName = $file->getClientOriginalName();
+        $extension = pathinfo($originalName, PATHINFO_EXTENSION);
+        
+        if (empty($extension)) {
+            $extension = 'jpg';
+        }
+
+        // 5. Création du nom final
+        $filename = 'partner_' . time() . '.' . $extension;
+        $dbPath = 'assets/images/partners/' . $filename;
+
+        // 6. Déplacement du fichier
+        $file->move($uploadDir, $filename);
+
+        // 7. Sauvegarde en BDD (On utilise 'image' comme colonne)
+        Partner::create([
+            'name' => 'Partenaire-' . time(), 
+            'image' => $dbPath,
+            'order' => 0 
+        ]);
+
+        return back()->with('success', 'Image ajoutée avec succès.');
     }
 
     public function destroy($id)
     {
-        $partner = Partner::findOrFail($id);
-        if($partner->logo && File::exists(public_path($partner->logo))) {
-            File::delete(public_path($partner->logo));
+        $partner = Partner::find($id);
+        if ($partner) {
+            // Suppression de l'image du disque
+            if ($partner->image && file_exists(public_path($partner->image))) {
+                unlink(public_path($partner->image));
+            }
+            $partner->delete();
         }
-        $partner->delete();
-        return back()->with('success', 'Partenaire supprimé !');
+        return back()->with('success', 'Partenaire supprimé.');
     }
 }

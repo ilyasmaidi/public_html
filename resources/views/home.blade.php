@@ -1,21 +1,44 @@
-
 @extends('layouts.app')
 
 @section('title', 'Qualipro - Home')
 
 @section('content')
-	<div class="bg-secondery color-white" id="scroll" style="display: inline;"><i class="fa fa-angle-up"></i></div>
 
-    @include('partials.header')
-    @include('partials.slider')
-    @include('partials.about')
-    @include('partials.video')
-    @include('partials.core')
-    @include('partials.causes')
-    @include('partials.help')
-    @include('partials.offer')
-    @include('partials.partners')
+    {{-- Espace pour le header fixe --}}
+ 
     
-    @include('partials.footer')
+    @include('partials.header', [
+        'global_settings' => $global_settings, 
+        'achievements' => $achievements,
+        'home_link' => $home_link,
+        'footerSocial' => $footerData['socials'] // Besoin pour le header si tu utilises les mêmes réseaux
+    ])
+
+    <main id="main-wrapper">
+        
+        {{-- SLIDER --}}
+        @include('partials.slider', ['activeSliders' => $activeSliders, 'video' => $video]) 
+
+        {{-- ABOUT --}}
+        {{-- On passe simplement $about, la vue gère le fallback --}}
+        @include('partials.about', ['about' => $about]) 
+
+        {{-- CORE VALUES --}}
+        @include('partials.core', ['coreSettings' => $coreSettings, 'coreItems' => $coreItems]) 
+
+        {{-- TEAM --}}
+        @include('partials.team') 
+        
+        {{-- CAUSES (Services) --}}
+        {{-- IMPORTANT: On passe les services ET les causes (textes) --}}
+        @include('partials.causes', ['services' => $services, 'causes' => $causes])
+        
+        {{-- PARTNERS --}}
+        @include('partials.partners', ['partners' => $partners])
+
+    </main>
+
+    {{-- FOOTER --}}
+    @include('partials.footer', ['footerData' => $footerData])
 
 @endsection
